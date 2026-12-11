@@ -101,6 +101,23 @@ async def get_rls_db_session(
             yield session
 
 
+async def get_privileged_db_session() -> AsyncGenerator[AsyncSession, None]:
+    """
+    Server-only privileged DB session used strictly for system operations
+    (such as account deletion on SELECT-only public.users) after JWT verification.
+    Never use this for ordinary user CRUD.
+    """
+    get_engine()
+    if _session_factory is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Database connection is not configured.",
+        )
+    async with _session_factory() as session:
+        async with session.begin():
+            yield session
+
+
 async def check_postgres_health() -> dict:
     """Run a lightweight SELECT 1 against PostgreSQL if DATABASE_URL is configured."""
     engine = get_engine()

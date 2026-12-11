@@ -9,7 +9,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from fastapi.testclient import TestClient
 
 from app.core.config import get_settings
-from app.db.database import get_rls_db_session
+from app.db.database import get_privileged_db_session, get_rls_db_session
 from app.main import app
 
 
@@ -93,6 +93,10 @@ class _InMemoryUserStoreSession:
                 p["avatar_url"] = params["avatar_url"]
             p["updated_at"] = datetime.now(timezone.utc)
             return _FakeResult({"user_id": self.scoped_user_id})
+
+        if "FROM public.users" in sql and "SELECT" in sql:
+            u = self.db["users"].get(self.scoped_user_id)
+            return _FakeResult(u)
 
         if "UPDATE public.users" in sql and "account_status = 'deleted'" in sql:
             u = self.db["users"].get(self.scoped_user_id)
@@ -191,6 +195,7 @@ def _use_user_session(user_id: UUID, db_state: dict):
         yield _InMemoryUserStoreSession(user_id, db_state)
 
     app.dependency_overrides[get_rls_db_session] = _dep
+    app.dependency_overrides[get_privileged_db_session] = _dep
 
 
 def test_missing_jwt_rejected():
@@ -348,5 +353,44 @@ def test_account_deletion_safeguards(isolated_env):
         assert ok_del.status_code == 200
         assert ok_del.json()["status"] == "deleted"
         assert isolated_env["users"][USER_A_ID]["account_status"] == "deleted"
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_account_deletion_retry_after_auth_failure(isolated_env):
+    _use_user_session(USER_A_ID, isolated_env)
+    try:
+        client = TestClient(app)
+        token_a = _make_token(str(USER_A_ID))
+        calls = {"count": 0}
+
+        class _FlakyAuthAdmin:
+            def delete_user(self, _uid: str):
+                calls["count"] += 1
+                if calls["count"] == 1:
+                    raise RuntimeError("Transient Supabase Auth timeout")
+
+        fake_admin = SimpleNamespace(auth=SimpleNamespace(admin=_FlakyAuthAdmin()))
+
+        with patch("app.services.user_service.get_supabase_admin_client", return_value=fake_admin):
+            first = client.request(
+                "DELETE",
+                "/api/v1/users/me",
+                headers={"Authorization": f"Bearer {token_a}"},
+                json={"confirmation": "DELETE_MY_ACCOUNT"},
+            )
+            assert first.status_code == 502
+            assert isolated_env["users"][USER_A_ID]["account_status"] == "deleted"
+
+            # Safe retry succeeds cleanly
+            retry = client.request(
+                "DELETE",
+                "/api/v1/users/me",
+                headers={"Authorization": f"Bearer {token_a}"},
+                json={"confirmation": "DELETE_MY_ACCOUNT"},
+            )
+            assert retry.status_code == 200
+            assert retry.json()["status"] == "deleted"
+            assert calls["count"] == 2
     finally:
         app.dependency_overrides.clear()

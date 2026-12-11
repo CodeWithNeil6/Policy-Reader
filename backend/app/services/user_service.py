@@ -85,35 +85,60 @@ async def update_my_profile(
 
 
 async def delete_my_account(
-    session: AsyncSession,
+    rls_session: AsyncSession,
+    privileged_session: AsyncSession,
     user_id: UUID,
 ) -> AccountDeleteResponse:
-    mark_sql = text(
+    # 1. Verify account exists under RLS (authenticated role)
+    check_sql = text(
         """
-        UPDATE public.users
-        SET account_status = 'deleted'
-        WHERE id = :user_id AND account_status <> 'deleted'
-        RETURNING id
+        SELECT id, account_status
+        FROM public.users
+        WHERE id = :user_id
+        LIMIT 1
         """
     )
-    row = (await session.execute(mark_sql, {"user_id": str(user_id)})).first()
+    row = (await rls_session.execute(check_sql, {"user_id": str(user_id)})).mappings().first()
     if row is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="User account not found or already deleted.",
+            detail="User account not found.",
         )
 
+    # 2. Mark account_status = 'deleted' via server-side privileged session if not already marked
+    #    (allows safe retry if a previous Auth deletion step failed)
+    if row["account_status"] != "deleted":
+        mark_sql = text(
+            """
+            UPDATE public.users
+            SET account_status = 'deleted'
+            WHERE id = :user_id AND account_status <> 'deleted'
+            RETURNING id
+            """
+        )
+        updated = (await privileged_session.execute(mark_sql, {"user_id": str(user_id)})).first()
+        if updated is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="User account not found.",
+            )
+
+    # 3. Permanently remove Supabase Auth user (cascades ON DELETE CASCADE to public.users & child tables)
     admin = get_supabase_admin_client()
     if admin is not None:
         try:
             admin.auth.admin.delete_user(str(user_id))
-        except Exception:
-            # Account is already marked deleted in public.users; Auth cleanup can be retried
-            pass
+        except Exception as exc:
+            msg = str(exc).lower()
+            if "not found" not in msg and "404" not in msg:
+                raise HTTPException(
+                    status_code=status.HTTP_502_BAD_GATEWAY,
+                    detail="Account marked for deletion, but identity removal failed. Please retry.",
+                )
 
     return AccountDeleteResponse(
         status="deleted",
-        message="Account and associated data have been scheduled for permanent deletion.",
+        message="Account and associated data have been permanently deleted.",
     )
 
 
