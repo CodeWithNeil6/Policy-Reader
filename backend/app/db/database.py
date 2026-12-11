@@ -23,11 +23,16 @@ def get_engine() -> Optional[AsyncEngine]:
     if not db_url:
         return None
 
+    connect_args = {}
+    if "supabase.com" in db_url or "supabase.co" in db_url:
+        connect_args = {"ssl": "require", "statement_cache_size": 0}
+
     _engine = create_async_engine(
         db_url,
         pool_pre_ping=True,
         pool_size=5,
         max_overflow=5,
+        connect_args=connect_args,
     )
     _session_factory = async_sessionmaker(
         bind=_engine,
