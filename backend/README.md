@@ -78,6 +78,23 @@ Retrieves or updates `preferred_language` (`"en" | "hi" | "gu"`), `retention_day
 - `404 Not Found`: Profile or account not found.
 - `422 Unprocessable Entity`: Invalid field values, extra/protected fields, or missing deletion confirmation.
 
+## Stage 3 Endpoints (Document Upload, Private Storage & Management)
+
+All `/api/v1/documents/*` routes require `Authorization: Bearer <supabase_access_token>` and enforce RLS (`auth.uid() = user_id`).
+
+### Supported File Formats & Limits
+- **Formats:** `PDF` (`%PDF-`), `DOCX` (valid Word OOXML archive), `TXT` (UTF-8 non-empty), `JPG` / `JPEG`, `PNG`, `WEBP` (magic-byte signature verified).
+- **Max File Size:** `25 MB` (`26,214,400` bytes).
+- **Storage Path:** Private `documents` bucket under `<user_id>/<document_id>/<version_id>/<filename>`.
+
+### Endpoints
+- `POST /api/v1/documents/upload` — Multipart form (`file` or `text`, optional `title`, `category`, `allow_duplicate`). Returns `201 Created` (`409` on duplicate SHA-256, `400`/`413`/`415` on invalid/oversized/unsupported files).
+- `GET /api/v1/documents?limit=20&offset=0&category=&status=&search=` — Paginated list of the authenticated user's documents.
+- `GET /api/v1/documents/{document_id}` — Document metadata and current version info.
+- `GET /api/v1/documents/{document_id}/download` — Generates a short-lived (60s) signed download URL after verifying ownership.
+- `PATCH /api/v1/documents/{document_id}` — Rename (`title`) or update `category`.
+- `DELETE /api/v1/documents/{document_id}` — Removes private Storage objects and deletes the document record (`ON DELETE CASCADE`).
+
 ## Running Tests
 
 ```powershell
