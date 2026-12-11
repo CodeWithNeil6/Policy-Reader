@@ -95,6 +95,19 @@ All `/api/v1/documents/*` routes require `Authorization: Bearer <supabase_access
 - `PATCH /api/v1/documents/{document_id}` — Rename (`title`) or update `category`.
 - `DELETE /api/v1/documents/{document_id}` — Removes private Storage objects and deletes the document record (`ON DELETE CASCADE`).
 
+## Stage 4 Endpoints (Processing Jobs, Pipeline Status & Text Extraction)
+
+### Extraction Libraries & Support
+- **PDF (`PyMuPDF` / `fitz`):** Page-by-page extraction preserving page numbers and order; detects scanned/no-text PDFs (`ocr_processing`) and rejects corrupted or password-protected PDFs (`422`).
+- **DOCX (`python-docx`):** Extracts paragraphs and tables in original body order; rejects empty or corrupted files (`422`).
+- **TXT:** Supports UTF-8 (with or without BOM) and Unicode; rejects invalid encodings (`422`).
+- **Images (`JPG`, `JPEG`, `PNG`, `WEBP`):** Skips normal text extraction and marks status as `ocr_processing` (OCR will be implemented in a later stage).
+
+### Endpoints
+- `POST /api/v1/documents/{document_id}/process?force=false` — Starts synchronous text extraction, persists `processing_jobs`, `document_pages`, and `extracted_content` idempotently (`409` if already running or completed without `force=true`).
+- `GET /api/v1/documents/{document_id}/processing-status` — Returns the latest job status, progress percentage, stage checklist, retry count, and errors.
+- `GET /api/v1/documents/{document_id}/content` — Returns ordered page-level extracted text and unreadability flags.
+
 ## Running Tests
 
 ```powershell

@@ -28,6 +28,39 @@ def upload_to_private_storage(storage_path: str, content: bytes, mime_type: str)
         )
 
 
+def download_from_private_storage(storage_path: str) -> bytes:
+    """Download file bytes from the private Supabase Storage bucket (server-side only)."""
+    settings = get_settings()
+    admin = get_supabase_admin_client()
+    if admin is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Supabase Storage client is not configured.",
+        )
+
+    try:
+        data = admin.storage.from_(settings.storage_bucket_documents).download(storage_path)
+        if not data:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Stored document file not found in private storage.",
+            )
+        return bytes(data)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        msg = str(exc).lower()
+        if "not found" in msg or "404" in msg or "object not found" in msg:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Stored document file not found in private storage.",
+            )
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"Failed to download file from private storage: {type(exc).__name__}",
+        )
+
+
 def create_signed_download_url(storage_path: str, expires_in_seconds: int = 60) -> str:
     """Generate a short-lived signed URL for an authorized user's private file."""
     settings = get_settings()
