@@ -27,6 +27,12 @@ class Settings(BaseSettings):
     storage_bucket_documents: str = "documents"
     max_upload_size_mb: int = 25
 
+    # OCR Configuration (Tesseract)
+    tesseract_cmd: str = ""
+    ocr_default_language: str = "eng"
+    ocr_low_confidence_threshold: float = 60.0
+    ocr_timeout_seconds: int = 30
+
     @property
     def cors_origin_list(self) -> List[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]

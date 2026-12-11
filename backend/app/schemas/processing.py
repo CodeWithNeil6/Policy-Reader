@@ -34,6 +34,7 @@ class ExtractedPageContent(BaseModel):
     page_number: int
     section_label: Optional[str] = None
     heading: Optional[str] = None
+    ocr_confidence: Optional[float] = None
     is_unreadable: bool
     unreadable_reason: Optional[str] = None
     extraction_method: Optional[str] = None

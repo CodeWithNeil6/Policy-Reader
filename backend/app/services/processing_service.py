@@ -18,6 +18,7 @@ from app.services.extraction_service import (
     ExtractionOutcome,
     extract_document_text,
 )
+from app.services.ocr_service import OcrUnavailableError
 from app.services.storage_service import download_from_private_storage
 
 ACTIVE_JOB_STATUSES = (
@@ -231,6 +232,10 @@ async def start_document_processing(
         await _record_job_failure(privileged_session, job_id, document_id, str(exc.detail))
         await privileged_session.commit()
         raise
+    except OcrUnavailableError as exc:
+        await _record_job_failure(privileged_session, job_id, document_id, str(exc))
+        await privileged_session.commit()
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc))
     except ExtractionFailedError as exc:
         await _record_job_failure(privileged_session, job_id, document_id, str(exc))
         await privileged_session.commit()
@@ -250,15 +255,16 @@ async def start_document_processing(
                         """
                         INSERT INTO public.document_pages (
                             document_id, version_id, user_id, page_number,
-                            section_label, heading, is_unreadable, unreadable_reason
+                            section_label, heading, ocr_confidence, is_unreadable, unreadable_reason
                         )
                         VALUES (
                             :document_id, :version_id, :user_id, :page_number,
-                            :section_label, :heading, :is_unreadable, :unreadable_reason
+                            :section_label, :heading, :ocr_confidence, :is_unreadable, :unreadable_reason
                         )
                         ON CONFLICT (version_id, page_number) DO UPDATE SET
                             section_label = EXCLUDED.section_label,
                             heading = EXCLUDED.heading,
+                            ocr_confidence = EXCLUDED.ocr_confidence,
                             is_unreadable = EXCLUDED.is_unreadable,
                             unreadable_reason = EXCLUDED.unreadable_reason
                         RETURNING id
@@ -271,6 +277,7 @@ async def start_document_processing(
                         "page_number": page.page_number,
                         "section_label": page.section_label,
                         "heading": page.heading,
+                        "ocr_confidence": page.ocr_confidence,
                         "is_unreadable": page.is_unreadable,
                         "unreadable_reason": page.unreadable_reason,
                     },
@@ -298,9 +305,60 @@ async def start_document_processing(
                     "page_id": page_id,
                     "user_id": str(user_id),
                     "raw_text": page.raw_text,
-                    "extraction_method": outcome.extraction_method,
+                    "extraction_method": page.extraction_method,
                 },
             )
+
+        unreadable_list = [
+            {
+                "page_number": p.page_number,
+                "reason": p.unreadable_reason or "Unreadable",
+                "ocr_confidence": p.ocr_confidence,
+            }
+            for p in outcome.pages
+            if p.is_unreadable
+        ]
+        ext_quality = (
+            "high"
+            if len(unreadable_list) == 0
+            else "partial"
+            if outcome.processed_pages > 0
+            else "low"
+        )
+        ver_status = "verified" if len(unreadable_list) == 0 else "partial_coverage"
+
+        await privileged_session.execute(
+            text(
+                """
+                INSERT INTO public.extraction_quality_records (
+                    document_id, version_id, user_id,
+                    expected_pages, processed_pages,
+                    unreadable_pages_json, extraction_quality, verification_status
+                )
+                VALUES (
+                    :document_id, :version_id, :user_id,
+                    :expected_pages, :processed_pages,
+                    CAST(:unreadable_json AS jsonb), :extraction_quality, :verification_status
+                )
+                ON CONFLICT (version_id) DO UPDATE SET
+                    expected_pages = EXCLUDED.expected_pages,
+                    processed_pages = EXCLUDED.processed_pages,
+                    unreadable_pages_json = EXCLUDED.unreadable_pages_json,
+                    extraction_quality = EXCLUDED.extraction_quality,
+                    verification_status = EXCLUDED.verification_status
+                """
+            ),
+            {
+                "document_id": str(document_id),
+                "version_id": str(version_id),
+                "user_id": str(user_id),
+                "expected_pages": outcome.page_count,
+                "processed_pages": outcome.processed_pages,
+                "unreadable_json": json.dumps(unreadable_list),
+                "extraction_quality": ext_quality,
+                "verification_status": ver_status,
+            },
+        )
 
         warning_summary = (
             outcome.message
@@ -457,6 +515,7 @@ async def get_document_content(
             p.page_number,
             p.section_label,
             p.heading,
+            p.ocr_confidence,
             p.is_unreadable,
             p.unreadable_reason,
             ec.extraction_method,

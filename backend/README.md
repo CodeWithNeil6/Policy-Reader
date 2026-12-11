@@ -101,7 +101,18 @@ All `/api/v1/documents/*` routes require `Authorization: Bearer <supabase_access
 - **PDF (`PyMuPDF` / `fitz`):** Page-by-page extraction preserving page numbers and order; detects scanned/no-text PDFs (`ocr_processing`) and rejects corrupted or password-protected PDFs (`422`).
 - **DOCX (`python-docx`):** Extracts paragraphs and tables in original body order; rejects empty or corrupted files (`422`).
 - **TXT:** Supports UTF-8 (with or without BOM) and Unicode; rejects invalid encodings (`422`).
-- **Images (`JPG`, `JPEG`, `PNG`, `WEBP`):** Skips normal text extraction and marks status as `ocr_processing` (OCR will be implemented in a later stage).
+- **OCR (`Tesseract` + `pytesseract` + `Pillow` + `PyMuPDF`):**
+  - Automatically runs on image uploads (`JPG`, `JPEG`, `PNG`, `WEBP`) and scanned PDF pages without embedded digital text.
+  - Mixed PDFs preserve digital text (`extraction_method="digital_pdf"`) and apply OCR only to scanned pages (`extraction_method="ocr"`).
+  - Applies EXIF orientation correction, grayscale conversion, median noise reduction, autocontrast, and controlled upscaling.
+  - Captures word-level mean OCR confidence (`document_pages.ocr_confidence`) and flags blank or low-confidence (`< 60%`) pages as `completed_with_warnings`.
+  - Default OCR language: English (`eng`), configurable via `OCR_DEFAULT_LANGUAGE`.
+
+### Installing Tesseract OCR (System Dependency)
+`pip install pytesseract` installs only the Python wrapper; you must install the Tesseract binary on your OS:
+- **Windows:** `winget install UB-Mannheim.TesseractOCR` (or download from UB Mannheim and add `C:\Program Files\Tesseract-OCR` to `PATH`, or set `TESSERACT_CMD` in `backend/.env`).
+- **Ubuntu / Debian Linux:** `sudo apt-get update && sudo apt-get install -y tesseract-ocr tesseract-ocr-eng`
+- **Additional languages:** Install language packs (e.g., `tesseract-ocr-hin` for Hindi, `tesseract-ocr-guj` for Gujarati) and pass `OCR_DEFAULT_LANGUAGE=eng+hin`.
 
 ### Endpoints
 - `POST /api/v1/documents/{document_id}/process?force=false` — Starts synchronous text extraction, persists `processing_jobs`, `document_pages`, and `extracted_content` idempotently (`409` if already running or completed without `force=true`).

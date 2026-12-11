@@ -209,6 +209,7 @@ class _InMemoryProcessingSession:
                 "page_number": params["page_number"],
                 "section_label": params["section_label"],
                 "heading": params["heading"],
+                "ocr_confidence": params.get("ocr_confidence"),
                 "is_unreadable": params["is_unreadable"],
                 "unreadable_reason": params["unreadable_reason"],
             }
@@ -235,6 +236,7 @@ class _InMemoryProcessingSession:
                             "page_number": p["page_number"],
                             "section_label": p["section_label"],
                             "heading": p["heading"],
+                            "ocr_confidence": p.get("ocr_confidence"),
                             "is_unreadable": p["is_unreadable"],
                             "unreadable_reason": p["unreadable_reason"],
                             "extraction_method": ec.get("extraction_method"),
@@ -336,11 +338,12 @@ def test_pdf_single_multi_page_scanned_corrupted_and_password(proc_env):
     assert [p["page_number"] for p in content["pages"]] == [1, 2, 3]
     assert "Page Two Text" in content["pages"][1]["raw_text"]
 
-    # Scanned / no-text PDF -> ocr_processing
+    # Blank / no-text PDF -> Stage 5 runs OCR and flags blank pages as completed_with_warnings
     d3 = _seed_doc(proc_env, USER_A_ID, "scanned.pdf", "application/pdf", _build_pdf(["", ""]))
-    r3 = client.post(f"/api/v1/documents/{d3}/process", headers={"Authorization": f"Bearer {token}"})
+    with patch("app.services.ocr_service._resolve_tesseract_cmd", return_value="tesseract"):
+        r3 = client.post(f"/api/v1/documents/{d3}/process", headers={"Authorization": f"Bearer {token}"})
     assert r3.status_code == 200
-    assert r3.json()["overall_status"] == "ocr_processing"
+    assert r3.json()["overall_status"] == "completed_with_warnings"
     assert r3.json()["processed_pages"] == 0
 
     # Corrupted PDF -> 422 and job marked failed
@@ -413,19 +416,32 @@ def test_txt_utf8_bom_unicode_and_invalid_encoding(proc_env):
         ("d.webp", "image/webp"),
     ],
 )
-def test_images_marked_as_requires_ocr_without_text_extraction(proc_env, filename, mime):
+def test_images_routed_through_ocr_pipeline(proc_env, filename, mime):
+    from PIL import Image, ImageDraw
+
     _act_as(USER_A_ID, proc_env)
     client = TestClient(app)
     token = _make_token(USER_A_ID)
 
-    d = _seed_doc(proc_env, USER_A_ID, filename, mime, b"IMAGE_BINARY_BYTES")
-    res = client.post(f"/api/v1/documents/{d}/process", headers={"Authorization": f"Bearer {token}"})
+    img = Image.new("RGB", (400, 120), color="white")
+    ImageDraw.Draw(img).text((20, 40), "Clause 1", fill="black")
+    buf = io.BytesIO()
+    fmt = "JPEG" if mime == "image/jpeg" else "PNG" if mime == "image/png" else "WEBP"
+    img.save(buf, format=fmt)
+
+    d = _seed_doc(proc_env, USER_A_ID, filename, mime, buf.getvalue())
+    with (
+        patch("app.services.ocr_service._resolve_tesseract_cmd", return_value="tesseract"),
+        patch("pytesseract.image_to_data", return_value={"text": ["Clause", "1"], "conf": ["91", "93"]}),
+        patch("pytesseract.image_to_string", return_value="Clause 1"),
+    ):
+        res = client.post(f"/api/v1/documents/{d}/process", headers={"Authorization": f"Bearer {token}"})
     assert res.status_code == 200
-    assert res.json()["overall_status"] == "ocr_processing"
-    assert "OCR is required" in res.json()["status_description"]
+    assert res.json()["overall_status"] == "completed"
     content = client.get(f"/api/v1/documents/{d}/content", headers={"Authorization": f"Bearer {token}"}).json()
-    assert content["pages"][0]["raw_text"] == ""
-    assert content["pages"][0]["is_unreadable"] is True
+    assert content["pages"][0]["extraction_method"] == "ocr"
+    assert content["pages"][0]["raw_text"] == "Clause 1"
+    assert content["pages"][0]["ocr_confidence"] == 92.0
 
 
 def test_job_concurrency_retry_missing_storage_db_failure_and_security(proc_env):

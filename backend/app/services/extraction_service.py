@@ -3,6 +3,12 @@ import re
 from dataclasses import dataclass
 from typing import List, Optional
 
+from app.services.ocr_service import (
+    OcrFailedError,
+    OcrUnavailableError,
+    run_ocr_on_image_bytes,
+)
+
 
 class ExtractionFailedError(Exception):
     """Raised when a document cannot be extracted (corrupted, encrypted, empty, bad encoding)."""
@@ -14,6 +20,8 @@ class ExtractedPageData:
     section_label: str
     heading: Optional[str]
     raw_text: str
+    extraction_method: str
+    ocr_confidence: Optional[float] = None
     is_unreadable: bool = False
     unreadable_reason: Optional[str] = None
 
@@ -21,7 +29,6 @@ class ExtractedPageData:
 @dataclass(frozen=True)
 class ExtractionOutcome:
     status: str  # 'completed' | 'completed_with_warnings' | 'ocr_processing' | 'failed'
-    extraction_method: str  # 'digital_pdf' | 'ocr' | 'docx' | 'plain_text'
     page_count: int
     processed_pages: int
     pages: List[ExtractedPageData]
@@ -53,12 +60,15 @@ def _extract_pdf(file_bytes: bytes) -> ExtractionOutcome:
 
         pages: List[ExtractedPageData] = []
         readable_count = 0
+        warning_count = 0
+        ocr_pages_used = 0
 
         for idx in range(doc.page_count):
             page = doc.load_page(idx)
             page_num = idx + 1
             raw = _normalize_text(page.get_text("text") or "")
-            if raw:
+
+            if raw and len(raw) >= 10:
                 readable_count += 1
                 first_line = raw.splitlines()[0][:100] if raw.splitlines() else None
                 pages.append(
@@ -67,51 +77,90 @@ def _extract_pdf(file_bytes: bytes) -> ExtractionOutcome:
                         section_label=f"PAGE {page_num}",
                         heading=first_line,
                         raw_text=raw,
+                        extraction_method="digital_pdf",
+                        ocr_confidence=None,
                         is_unreadable=False,
                     )
                 )
             else:
-                pages.append(
-                    ExtractedPageData(
-                        page_number=page_num,
-                        section_label=f"PAGE {page_num} · NO DIGITAL TEXT",
-                        heading=None,
-                        raw_text="",
-                        is_unreadable=True,
-                        unreadable_reason="No extractable digital text found on this page; OCR required.",
+                # Render scanned/image-only PDF page at ~144 DPI and run local Tesseract OCR
+                ocr_pages_used += 1
+                pix = page.get_pixmap(matrix=fitz.Matrix(2.0, 2.0), alpha=False)
+                try:
+                    png_bytes = pix.tobytes("png")
+                finally:
+                    pix = None
+
+                ocr_res = run_ocr_on_image_bytes(png_bytes, "image/png")
+                if ocr_res.is_blank or not ocr_res.text:
+                    warning_count += 1
+                    pages.append(
+                        ExtractedPageData(
+                            page_number=page_num,
+                            section_label=f"PAGE {page_num} · BLANK / UNREADABLE",
+                            heading=None,
+                            raw_text="",
+                            extraction_method="ocr",
+                            ocr_confidence=ocr_res.confidence,
+                            is_unreadable=True,
+                            unreadable_reason="Page appears blank or contains no readable text after OCR.",
+                        )
                     )
-                )
+                elif ocr_res.is_low_confidence:
+                    readable_count += 1
+                    warning_count += 1
+                    first_line = ocr_res.text.splitlines()[0][:100]
+                    pages.append(
+                        ExtractedPageData(
+                            page_number=page_num,
+                            section_label=f"PAGE {page_num} · LOW OCR CONFIDENCE",
+                            heading=first_line,
+                            raw_text=ocr_res.text,
+                            extraction_method="ocr",
+                            ocr_confidence=ocr_res.confidence,
+                            is_unreadable=True,
+                            unreadable_reason=(
+                                f"Low OCR confidence ({ocr_res.confidence:.1f}%). "
+                                "Manual review or clearer scan recommended."
+                            ),
+                        )
+                    )
+                else:
+                    readable_count += 1
+                    first_line = ocr_res.text.splitlines()[0][:100]
+                    pages.append(
+                        ExtractedPageData(
+                            page_number=page_num,
+                            section_label=f"PAGE {page_num} · OCR",
+                            heading=first_line,
+                            raw_text=ocr_res.text,
+                            extraction_method="ocr",
+                            ocr_confidence=ocr_res.confidence,
+                            is_unreadable=False,
+                        )
+                    )
 
-        if readable_count == 0:
-            return ExtractionOutcome(
-                status="ocr_processing",
-                extraction_method="ocr",
-                page_count=doc.page_count,
-                processed_pages=0,
-                pages=pages,
-                message="Scanned PDF detected with no extractable digital text. OCR is required.",
-            )
-
-        if readable_count < doc.page_count:
+        if warning_count > 0:
             return ExtractionOutcome(
                 status="completed_with_warnings",
-                extraction_method="digital_pdf",
                 page_count=doc.page_count,
                 processed_pages=readable_count,
                 pages=pages,
                 message=(
-                    f"Extracted {readable_count} of {doc.page_count} PDF pages. "
-                    "Some pages contain no digital text and require OCR."
+                    f"Processed {doc.page_count} PDF page(s) ({ocr_pages_used} via OCR). "
+                    f"{warning_count} page(s) were blank or had low OCR confidence."
                 ),
             )
 
         return ExtractionOutcome(
             status="completed",
-            extraction_method="digital_pdf",
             page_count=doc.page_count,
             processed_pages=readable_count,
             pages=pages,
-            message=f"Successfully extracted text from all {doc.page_count} PDF page(s).",
+            message=(
+                f"Successfully extracted all {doc.page_count} PDF page(s)"
+                + (f" ({ocr_pages_used} via OCR)." if ocr_pages_used > 0 else ".")
+            ),
         )
     finally:
         doc.close()
@@ -152,7 +201,6 @@ def _extract_docx(file_bytes: bytes) -> ExtractionOutcome:
     first_line = normalized.splitlines()[0][:100] if normalized.splitlines() else None
     return ExtractionOutcome(
         status="completed",
-        extraction_method="docx",
         page_count=1,
         processed_pages=1,
         pages=[
@@ -161,6 +209,7 @@ def _extract_docx(file_bytes: bytes) -> ExtractionOutcome:
                 section_label="DOCX CONTENT",
                 heading=first_line,
                 raw_text=normalized,
+                extraction_method="docx",
                 is_unreadable=False,
             )
         ],
@@ -185,7 +234,6 @@ def _extract_txt(file_bytes: bytes) -> ExtractionOutcome:
     first_line = normalized.splitlines()[0][:100] if normalized.splitlines() else None
     return ExtractionOutcome(
         status="completed",
-        extraction_method="plain_text",
         page_count=1,
         processed_pages=1,
         pages=[
@@ -194,6 +242,7 @@ def _extract_txt(file_bytes: bytes) -> ExtractionOutcome:
                 section_label="PLAIN TEXT",
                 heading=first_line,
                 raw_text=normalized,
+                extraction_method="plain_text",
                 is_unreadable=False,
             )
         ],
@@ -201,26 +250,82 @@ def _extract_txt(file_bytes: bytes) -> ExtractionOutcome:
     )
 
 
-def extract_document_text(mime_type: str, file_bytes: bytes) -> ExtractionOutcome:
-    """Dispatch text extraction by canonical MIME type."""
-    if mime_type in ("image/jpeg", "image/png", "image/webp"):
+def _extract_image(file_bytes: bytes, mime_type: str) -> ExtractionOutcome:
+    try:
+        ocr_res = run_ocr_on_image_bytes(file_bytes, mime_type)
+    except OcrUnavailableError:
+        raise
+    except OcrFailedError as exc:
+        raise ExtractionFailedError(str(exc))
+
+    if ocr_res.is_blank or not ocr_res.text:
         return ExtractionOutcome(
-            status="ocr_processing",
-            extraction_method="ocr",
+            status="completed_with_warnings",
             page_count=1,
             processed_pages=0,
             pages=[
                 ExtractedPageData(
                     page_number=1,
-                    section_label="IMAGE · OCR REQUIRED",
+                    section_label="IMAGE · BLANK / NO TEXT",
                     heading=None,
                     raw_text="",
+                    extraction_method="ocr",
+                    ocr_confidence=ocr_res.confidence,
                     is_unreadable=True,
-                    unreadable_reason=f"Image file ({mime_type}) requires OCR before text is available.",
+                    unreadable_reason="Image appears blank or contains no readable text.",
                 )
             ],
-            message=f"OCR is required for {mime_type} image uploads. Normal text extraction skipped.",
+            message="Image processed via OCR, but no readable text was detected.",
         )
+
+    if ocr_res.is_low_confidence:
+        first_line = ocr_res.text.splitlines()[0][:100]
+        return ExtractionOutcome(
+            status="completed_with_warnings",
+            page_count=1,
+            processed_pages=1,
+            pages=[
+                ExtractedPageData(
+                    page_number=1,
+                    section_label="IMAGE OCR · LOW CONFIDENCE",
+                    heading=first_line,
+                    raw_text=ocr_res.text,
+                    extraction_method="ocr",
+                    ocr_confidence=ocr_res.confidence,
+                    is_unreadable=True,
+                    unreadable_reason=(
+                        f"Low OCR confidence ({ocr_res.confidence:.1f}%). "
+                        "Manual review or clearer image recommended."
+                    ),
+                )
+            ],
+            message=f"Image extracted via OCR with low confidence ({ocr_res.confidence:.1f}%).",
+        )
+
+    first_line = ocr_res.text.splitlines()[0][:100]
+    return ExtractionOutcome(
+        status="completed",
+        page_count=1,
+        processed_pages=1,
+        pages=[
+            ExtractedPageData(
+                page_number=1,
+                section_label="IMAGE OCR",
+                heading=first_line,
+                raw_text=ocr_res.text,
+                extraction_method="ocr",
+                ocr_confidence=ocr_res.confidence,
+                is_unreadable=False,
+            )
+        ],
+        message="Successfully extracted text from image via OCR.",
+    )
+
+
+def extract_document_text(mime_type: str, file_bytes: bytes) -> ExtractionOutcome:
+    """Dispatch text extraction (and local Tesseract OCR when needed) by MIME type."""
+    if mime_type in ("image/jpeg", "image/png", "image/webp"):
+        return _extract_image(file_bytes, mime_type)
 
     if mime_type == "application/pdf":
         return _extract_pdf(file_bytes)
