@@ -40,9 +40,16 @@ class Settings(BaseSettings):
     embedding_model: str = "local-hash-ngram-768"
     embedding_dimension: int = 768
 
+    # Rate Limiting (per authenticated user, sliding 60s window)
+    rate_limit_enabled: bool = True
+    ai_rate_limit_per_minute: int = 20
+
     @property
     def cors_origin_list(self) -> List[str]:
-        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+        origins = [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+        if self.app_env.strip().lower() == "production":
+            origins = [o for o in origins if o != "*"]
+        return origins
 
     @property
     def async_database_url(self) -> str:

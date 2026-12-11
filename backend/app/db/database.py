@@ -130,3 +130,12 @@ async def check_postgres_health() -> dict:
         return {"configured": True, "connected": True}
     except Exception:
         return {"configured": True, "connected": False}
+
+
+async def dispose_engine() -> None:
+    """Cleanly dispose the SQLAlchemy async engine on application shutdown."""
+    global _engine, _session_factory
+    if _engine is not None:
+        await _engine.dispose()
+        _engine = None
+        _session_factory = None

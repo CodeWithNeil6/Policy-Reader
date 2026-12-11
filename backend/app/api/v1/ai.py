@@ -4,6 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.rate_limit import require_ai_rate_limit
 from app.core.security import AuthenticatedUser, get_current_user
 from app.db.database import get_privileged_db_session, get_rls_db_session
 from app.schemas.ai import (
@@ -67,6 +68,7 @@ async def analyze_document(
     document_id: UUID,
     force: bool = Query(default=False),
     current_user: AuthenticatedUser = Depends(get_current_user),
+    _rate_limit: None = Depends(require_ai_rate_limit),
     rls_session: AsyncSession = Depends(get_rls_db_session),
     privileged_session: AsyncSession = Depends(get_privileged_db_session),
 ) -> AnalysisReportResponse:
@@ -146,6 +148,7 @@ async def send_chat_message(
     conversation_id: UUID,
     payload: ChatMessageRequest,
     current_user: AuthenticatedUser = Depends(get_current_user),
+    _rate_limit: None = Depends(require_ai_rate_limit),
     rls_session: AsyncSession = Depends(get_rls_db_session),
 ) -> ChatMessageResponse:
     return await chat_service.send_chat_message(
@@ -175,6 +178,7 @@ async def get_conversation_messages(
 async def compare_documents(
     payload: DocumentCompareRequest,
     current_user: AuthenticatedUser = Depends(get_current_user),
+    _rate_limit: None = Depends(require_ai_rate_limit),
     rls_session: AsyncSession = Depends(get_rls_db_session),
 ) -> DocumentCompareResponse:
     return await comparison_service.compare_documents(

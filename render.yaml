@@ -1,0 +1,51 @@
+services:
+  - type: web
+    name: policy-reader-api
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: APP_NAME
+        value: Policy Reader API
+      - key: APP_ENV
+        value: production
+      - key: DEBUG
+        value: "false"
+      - key: API_V1_PREFIX
+        value: /api/v1
+      - key: CORS_ORIGINS
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: STORAGE_BUCKET_DOCUMENTS
+        value: documents
+      - key: MAX_UPLOAD_SIZE_MB
+        value: "25"
+      - key: OCR_DEFAULT_LANGUAGE
+        value: eng
+      - key: OCR_LOW_CONFIDENCE_THRESHOLD
+        value: "60.0"
+      - key: OCR_TIMEOUT_SECONDS
+        value: "30"
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash
+      - key: GEMINI_TIMEOUT_SECONDS
+        value: "45"
+      - key: EMBEDDING_MODEL
+        value: local-hash-ngram-768
+      - key: EMBEDDING_DIMENSION
+        value: "768"
+      - key: RATE_LIMIT_ENABLED
+        value: "true"
+      - key: AI_RATE_LIMIT_PER_MINUTE
+        value: "20"
