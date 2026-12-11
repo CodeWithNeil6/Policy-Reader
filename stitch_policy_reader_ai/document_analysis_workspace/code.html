@@ -1,0 +1,557 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Document Analysis Workspace — Policy Reader</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'success': '#1D5E3A',
+        'on-success': '#FFFFFF',
+        'success-container': '#D6F9E0',
+        'on-success-container': '#022112',
+        'warning': '#8F4F00',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF0D6',
+        'on-warning-container': '#4A2500',
+        'info': '#244761',
+        'on-info': '#FFFFFF',
+        'info-container': '#E2EEF7',
+        'on-info-container': '#10283B',
+        'light-primary': '#062516',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#1D3B2A',
+        'light-on-primary-container': '#FFFFFF',
+        'light-secondary': '#556158',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#D8E6DA',
+        'light-on-secondary-container': '#183626',
+        'light-tertiary': '#36161A',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#4F2B2E',
+        'light-on-tertiary-container': '#FFFFFF',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#410002',
+        'light-background': '#FAF9F6',
+        'light-on-background': '#1A1C1A',
+        'light-surface': '#FAF9F6',
+        'light-surface-dim': '#DADAD7',
+        'light-surface-bright': '#FAF9F6',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F4F4F0',
+        'light-surface-container': '#EEEEEB',
+        'light-surface-container-high': '#E8E8E5',
+        'light-surface-container-highest': '#E3E3DF',
+        'light-on-surface': '#1A1C1A',
+        'light-surface-variant': '#DEE4DD',
+        'light-on-surface-variant': '#424843',
+        'light-outline': '#727973',
+        'light-outline-variant': '#C2C8C1',
+        'light-inverse-surface': '#2F312F',
+        'light-inverse-on-surface': '#F1F1ED',
+        'light-inverse-primary': '#ADCFB7',
+        'dark-primary': '#ADCFB7',
+        'dark-on-primary': '#183626',
+        'dark-primary-container': '#1D3B2A',
+        'dark-on-primary-container': '#D6F9E0',
+        'dark-secondary': '#BCCABE',
+        'dark-on-secondary': '#27332B',
+        'dark-secondary-container': '#3D4A41',
+        'dark-on-secondary-container': '#E7F4E8',
+        'dark-tertiary': '#EFB9BC',
+        'dark-on-tertiary': '#492629',
+        'dark-tertiary-container': '#4F2B2E',
+        'dark-on-tertiary-container': '#FFDADB',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#121412',
+        'dark-on-background': '#E3E3DF',
+        'dark-surface': '#121412',
+        'dark-surface-dim': '#121412',
+        'dark-surface-bright': '#383A38',
+        'dark-surface-container-lowest': '#0D0F0D',
+        'dark-surface-container-low': '#1A1C1A',
+        'dark-surface-container': '#1E201E',
+        'dark-surface-container-high': '#292A29',
+        'dark-surface-container-highest': '#343533',
+        'dark-on-surface': '#E3E3DF',
+        'dark-surface-variant': '#424843',
+        'dark-on-surface-variant': '#C2C8C1',
+        'dark-outline': '#8C928C',
+        'dark-outline-variant': '#424843',
+        'dark-inverse-surface': '#E3E3DF',
+        'dark-inverse-on-surface': '#2F312F',
+        'dark-inverse-primary': '#466552',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '64px',
+        'page-margin': '32px',
+      },
+      fontFamily: {
+        'display': ['"Playfair Display"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['56px', { lineHeight: '64px', letterSpacing: '-1.4px', fontWeight: '600' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.6px', fontWeight: '600' }],
+        'display-editorial': ['56px', { lineHeight: '64px', letterSpacing: '-0.8px', fontWeight: '500' }],
+        'display-editorial-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.4px', fontWeight: '500' }],
+        'headline-lg': ['32px', { lineHeight: '40px', letterSpacing: '-0.6px', fontWeight: '600' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '19px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'mono-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.6px', fontWeight: '500' }],
+        'mono-xs': ['10px', { lineHeight: '14px', letterSpacing: '0.8px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;1,500&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Spline+Sans+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-[1024px] flex" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- Persistent Desktop Sidebar Navigation -->
+    <aside class="hidden lg:flex w-60 shrink-0 min-h-[1024px] flex-col justify-between border-r border-light-outline-variant bg-light-surface-container-low p-gutter-md" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="flex flex-col gap-gutter-lg">
+        <a href="#dashboard" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-xs text-light-on-surface">
+          <span class="w-7 h-7 rounded-full bg-light-primary text-light-on-primary inline-flex items-center justify-center">
+            <span class="material-symbols-outlined text-body-md" aria-hidden="true">policy</span>
+          </span>
+          <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">Policy Reader</span>
+        </a>
+
+        <nav aria-label="Workspace navigation" class="flex flex-col gap-gutter-xs">
+          <a href="#dashboard" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-full text-light-on-surface-variant hover:bg-light-surface-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">dashboard</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Dashboard</span>
+          </a>
+          <a href="#documents" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-full bg-light-secondary-container text-light-on-secondary-container">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">folder</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">My Documents</span>
+          </a>
+          <a href="#upload" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-full text-light-on-surface-variant hover:bg-light-surface-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">upload_file</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Upload Document</span>
+          </a>
+          <a href="#recent" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-full text-light-on-surface-variant hover:bg-light-surface-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">history</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Recent Documents</span>
+          </a>
+          <a href="#settings" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-full text-light-on-surface-variant hover:bg-light-surface-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">settings</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Settings</span>
+          </a>
+        </nav>
+      </div>
+
+      <!-- User Profile Footer -->
+      <div class="pt-gutter-md border-t border-light-outline-variant flex items-center gap-gutter-sm px-gutter-xs">
+        <div class="w-8 h-8 rounded-full bg-light-primary text-light-on-primary inline-flex items-center justify-center shrink-0">
+          <span data-design-text-token="label-md" class="font-label text-label-md">AS</span>
+        </div>
+        <div class="min-w-0 flex-1">
+          <p data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface">Ananya Sharma</p>
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Isolated workspace</p>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace Area -->
+    <div class="flex-1 min-w-0 flex flex-col">
+      <!-- Top Document Header -->
+      <header class="border-b border-light-outline-variant bg-light-surface px-gutter-lg py-gutter-sm flex flex-wrap items-center justify-between gap-gutter-md">
+        <div class="flex items-center gap-gutter-md min-w-0">
+          <a href="#documents" aria-label="Back to My Documents" class="inline-flex items-center justify-center w-8 h-8 rounded-full border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container">
+            <span class="material-symbols-outlined text-body-md" aria-hidden="true">arrow_back</span>
+          </a>
+          <div class="flex flex-col min-w-0">
+            <div class="flex items-center gap-gutter-sm flex-wrap">
+              <h1 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface truncate">Commercial_Lease_Agreement_2026.pdf</h1>
+              <!-- COMPONENT: badge-status-verified -->
+              <span data-component-id="badge-status-verified" data-component-type="badge" data-component-variant="success" role="status" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-success-container text-on-success-container font-label text-label-md">
+                <span class="material-symbols-outlined text-body-sm" aria-hidden="true">verified</span>
+                <span data-design-text-token="label-md">18 / 18 pages verified</span>
+              </span>
+            </div>
+            <p data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant">RENTAL AGREEMENT · CASE ID: PR-8841 · ANALYSED 10 DEC 2026</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-gutter-sm">
+          <!-- COMPONENT: button-with-icon -->
+          <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-full border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface font-label text-label-lg transition-colors duration-state-change hover:bg-light-surface-container">
+            <span class="material-symbols-outlined text-body-md" aria-hidden="true">picture_as_pdf</span>
+            <span data-design-text-token="label-lg">Export PDF Report</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Two-Panel Split Workspace -->
+      <main class="flex-1 grid grid-cols-1 lg:grid-cols-12">
+        <!-- LEFT PANEL: Original Document Viewer -->
+        <section aria-label="Original document viewer" class="lg:col-span-6 border-b lg:border-b-0 lg:border-r border-light-outline-variant bg-light-surface-container-low flex flex-col">
+          <!-- Viewer Controls -->
+          <div class="px-gutter-lg py-gutter-sm border-b border-light-outline-variant bg-light-surface flex flex-wrap items-center justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-xs">
+              <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Previous page" class="inline-flex items-center justify-center w-8 h-8 rounded-full border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container">
+                <span class="material-symbols-outlined text-body-md" aria-hidden="true">chevron_left</span>
+              </button>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface px-gutter-sm tabular-nums">PAGE 5 / 18</span>
+              <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Next page" class="inline-flex items-center justify-center w-8 h-8 rounded-full border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container">
+                <span class="material-symbols-outlined text-body-md" aria-hidden="true">chevron_right</span>
+              </button>
+            </div>
+
+            <div class="flex items-center gap-gutter-sm">
+              <div class="relative">
+                <span class="material-symbols-outlined text-body-md text-light-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true">search</span>
+                <input type="search" placeholder="Search in document..." aria-label="Search within document" class="pl-9 pr-3 py-1.5 rounded-full border border-light-outline-variant bg-light-surface-container-lowest text-body-sm text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-primary focus:ring-0">
+              </div>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums">100%</span>
+              <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Download original document" class="inline-flex items-center justify-center w-8 h-8 rounded-full border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container">
+                <span class="material-symbols-outlined text-body-md" aria-hidden="true">download</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Document Page Canvas -->
+          <div class="p-gutter-lg flex-1">
+            <article class="rounded-md bg-light-surface-container-lowest border border-light-outline-variant p-gutter-xl flex flex-col gap-gutter-md">
+              <header class="flex items-center justify-between border-b border-light-outline-variant pb-gutter-sm">
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant">ORIGINAL EXTRACTED TEXT · PAGE 5</span>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-primary">SECTION 8</span>
+              </header>
+
+              <h2 data-design-text-token="title-lg" class="font-title text-title-lg text-light-on-surface">
+                8. Security Deposit, Deductions, and Early Termination
+              </h2>
+
+              <div id="clause-8-1" class="rounded-sm bg-light-secondary-container border border-light-primary-container p-gutter-md flex flex-col gap-gutter-xs">
+                <div class="flex items-center justify-between gap-gutter-sm">
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-secondary-container">CLAUSE 8.1 · CITED IN FINDING #1</span>
+                  <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-secondary-container">Highlighted source</span>
+                </div>
+                <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-secondary-container text-pretty">
+                  &#34;The Lessee shall deposit an interest-free security sum of INR 4,50,000 prior to possession. Upon expiration or termination, the Lessor may deduct painting, restoration, and alleged wear-and-tear charges at its sole assessment without furnishing itemized third-party receipts, unless disputed in writing within seven (7) calendar days.&#34;
+                </p>
+              </div>
+
+              <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface text-pretty">
+                <strong>8.2 Lock-in Period and Early Exit:</strong> Neither party may terminate this Lease during the initial twenty-four (24) months (&#34;Lock-in Period&#34;). Should the Lessee vacate prior to the expiry of the Lock-in Period, the Lessee shall remain liable for the remaining monthly rent for the unexpired Lock-in Period, in addition to forfeiture of 100% of the Security Deposit.
+              </p>
+
+              <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface text-pretty">
+                <strong>8.3 Notice After Lock-in:</strong> Following the Lock-in Period, either party may terminate by serving ninety (90) days prior written notice via registered post or acknowledged email.
+              </p>
+            </article>
+          </div>
+        </section>
+
+        <!-- RIGHT PANEL: AI Analysis Tabs -->
+        <section aria-label="AI analysis and findings" class="lg:col-span-6 bg-light-surface flex flex-col">
+          <!-- COMPONENT: tabs-horizontal -->
+          <div data-component-id="tabs-horizontal" data-component-type="tabs" data-component-variant="horizontal" class="flex-1 flex flex-col">
+            <div role="tablist" aria-label="Analysis sections" class="px-gutter-lg pt-gutter-md flex items-center gap-gutter-lg border-b border-light-outline-variant overflow-x-auto">
+              <button role="tab" id="tab-overview" aria-selected="false" aria-controls="panel-overview" tabindex="-1" onclick="switchTab(&#39;overview&#39;)" class="pb-gutter-sm border-b-2 border-transparent font-label text-label-lg text-light-on-surface-variant hover:text-light-on-surface whitespace-nowrap">
+                <span data-design-text-token="label-lg">Overview</span>
+              </button>
+              <button role="tab" id="tab-points" aria-selected="false" aria-controls="panel-points" tabindex="-1" onclick="switchTab(&#39;points&#39;)" class="pb-gutter-sm border-b-2 border-transparent font-label text-label-lg text-light-on-surface-variant hover:text-light-on-surface whitespace-nowrap">
+                <span data-design-text-token="label-lg">Important Points</span>
+              </button>
+              <button role="tab" id="tab-risks" aria-selected="true" aria-controls="panel-risks" tabindex="0" onclick="switchTab(&#39;risks&#39;)" class="pb-gutter-sm border-b-2 border-light-primary font-label text-label-lg text-light-primary whitespace-nowrap inline-flex items-center gap-gutter-xs">
+                <span data-design-text-token="label-lg">Risk Analysis</span>
+                <!-- COMPONENT: badge-numeric -->
+                <span data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" class="inline-flex items-center justify-center px-gutter-xs rounded-full bg-light-error-container text-light-on-error-container font-mono text-mono-sm tabular-nums">
+                  <span data-design-text-token="mono-sm">2</span>
+                </span>
+              </button>
+              <button role="tab" id="tab-extraction" aria-selected="false" aria-controls="panel-extraction" tabindex="-1" onclick="switchTab(&#39;extraction&#39;)" class="pb-gutter-sm border-b-2 border-transparent font-label text-label-lg text-light-on-surface-variant hover:text-light-on-surface whitespace-nowrap">
+                <span data-design-text-token="label-lg">Smart Extraction</span>
+              </button>
+              <button role="tab" id="tab-chat" aria-selected="false" aria-controls="panel-chat" tabindex="-1" onclick="switchTab(&#39;chat&#39;)" class="pb-gutter-sm border-b-2 border-transparent font-label text-label-lg text-light-on-surface-variant hover:text-light-on-surface whitespace-nowrap">
+                <span data-design-text-token="label-lg">Ask AI</span>
+              </button>
+            </div>
+
+            <!-- Panel: Overview -->
+            <div role="tabpanel" id="panel-overview" aria-labelledby="tab-overview" hidden class="p-gutter-lg flex flex-col gap-gutter-md">
+              <div class="rounded-md bg-light-surface-container-lowest border border-light-outline-variant p-gutter-lg flex flex-col gap-gutter-sm">
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant">EXECUTIVE SUMMARY · VERIFIED ACROSS 18 PAGES</span>
+                <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface text-pretty">
+                  This is a 36-month commercial office lease between <strong>Kaveri Estates Pvt. Ltd.</strong> (Lessor) and <strong>Northstar Design Studio LLP</strong> (Lessee) for Suite 402, Lower Parel, Mumbai, at INR 75,000/month with a 5% annual escalation.
+                </p>
+              </div>
+              <div class="grid grid-cols-2 gap-gutter-md">
+                <div class="rounded-md bg-light-surface-container-low border border-light-outline-variant p-gutter-md flex flex-col gap-gutter-xs">
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant">MONTHLY RENT</span>
+                  <span data-design-text-token="title-lg" class="font-title text-title-lg text-light-on-surface tabular-nums">INR 75,000</span>
+                </div>
+                <div class="rounded-md bg-light-surface-container-low border border-light-outline-variant p-gutter-md flex flex-col gap-gutter-xs">
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant">SECURITY DEPOSIT</span>
+                  <span data-design-text-token="title-lg" class="font-title text-title-lg text-light-on-surface tabular-nums">INR 4,50,000</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Panel: Important Points -->
+            <div role="tabpanel" id="panel-points" aria-labelledby="tab-points" hidden class="p-gutter-lg flex flex-col gap-gutter-md">
+              <!-- COMPONENT: card-action -->
+              <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="rounded-md bg-light-surface-container-lowest border border-light-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
+                <header>
+                  <h3 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">90-Day Termination Notice Required</h3>
+                  <p data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant">CLAUSE 8.3 · PAGE 5</p>
+                </header>
+                <div>
+                  <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">
+                    After the 24-month lock-in period ends, you must still give 90 days written notice via registered post or acknowledged email before moving out.
+                  </p>
+                </div>
+                <footer class="pt-gutter-sm border-t border-light-outline-variant flex items-center justify-between gap-gutter-sm">
+                  <a href="#clause-8-1" class="inline-flex items-center gap-gutter-xs font-label text-label-md text-light-primary hover:underline">
+                    <span class="material-symbols-outlined text-body-md" aria-hidden="true">find_in_page</span>
+                    <span data-design-text-token="label-md">View on Page 5</span>
+                  </a>
+                  <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">Stated in document</span>
+                </footer>
+              </article>
+            </div>
+
+            <!-- Panel: Risk Analysis (Default Active) -->
+            <div role="tabpanel" id="panel-risks" aria-labelledby="tab-risks" class="p-gutter-lg flex flex-col gap-gutter-md">
+              <div class="rounded-md bg-light-surface-container-low border border-light-outline-variant px-gutter-md py-gutter-sm flex items-center gap-gutter-sm">
+                <span class="material-symbols-outlined text-body-md text-light-on-surface-variant" aria-hidden="true">info</span>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">
+                  Risk priorities are AI-generated review guides, not definitive legal judgments.
+                </p>
+              </div>
+
+              <!-- High Priority Finding 1 -->
+              <!-- COMPONENT: card-action -->
+              <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="rounded-md bg-light-surface-container-lowest border border-light-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
+                <header class="flex items-start justify-between gap-gutter-md">
+                  <div class="flex flex-col gap-gutter-xs">
+                    <h3 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">Unitemized Security Deposit Deductions</h3>
+                    <p data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant">CLAUSE 8.1 · PAGE 5</p>
+                  </div>
+                  <!-- COMPONENT: badge-status-high -->
+                  <span data-component-id="badge-status-high" data-component-type="badge" data-component-variant="error" role="status" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-error-container text-light-on-error-container font-label text-label-md shrink-0">
+                    <span data-design-text-token="label-md">High priority</span>
+                  </span>
+                </header>
+                <div class="flex flex-col gap-gutter-sm">
+                  <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface text-pretty">
+                    <strong>Plain explanation:</strong> The landlord can deduct repair and painting costs from your INR 4,50,000 deposit without showing bills, and you only have 7 days to dispute it in writing.
+                  </p>
+                  <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant text-pretty">
+                    <strong>Suggested question to ask:</strong> &#34;Can we require itemized vendor invoices for any deduction above INR 5,000 and extend the dispute window to 21 days?&#34;
+                  </p>
+                </div>
+                <footer class="pt-gutter-sm border-t border-light-outline-variant flex items-center justify-between gap-gutter-sm">
+                  <a href="#clause-8-1" class="inline-flex items-center gap-gutter-xs font-label text-label-md text-light-primary hover:underline">
+                    <span class="material-symbols-outlined text-body-md" aria-hidden="true">find_in_page</span>
+                    <span data-design-text-token="label-md">Jump to Page 5</span>
+                  </a>
+                  <button type="button" onclick="switchTab(&#39;chat&#39;)" class="inline-flex items-center gap-gutter-xs font-label text-label-md text-light-on-surface-variant hover:text-light-on-surface">
+                    <span data-design-text-token="label-md">Ask AI about this clause</span>
+                  </button>
+                </footer>
+              </article>
+
+              <!-- High Priority Finding 2 -->
+              <!-- COMPONENT: card-action -->
+              <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="rounded-md bg-light-surface-container-lowest border border-light-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
+                <header class="flex items-start justify-between gap-gutter-md">
+                  <div class="flex flex-col gap-gutter-xs">
+                    <h3 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">24-Month Lock-in with Full Rent Penalty</h3>
+                    <p data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant">CLAUSE 8.2 · PAGE 5</p>
+                  </div>
+                  <!-- COMPONENT: badge-status-high -->
+                  <span data-component-id="badge-status-high" data-component-type="badge" data-component-variant="error" role="status" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-error-container text-light-on-error-container font-label text-label-md shrink-0">
+                    <span data-design-text-token="label-md">High priority</span>
+                  </span>
+                </header>
+                <div class="flex flex-col gap-gutter-sm">
+                  <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface text-pretty">
+                    <strong>Plain explanation:</strong> Leaving before month 24 requires paying all remaining months of rent <em>plus</em> forfeiting 100% of your security deposit.
+                  </p>
+                </div>
+                <footer class="pt-gutter-sm border-t border-light-outline-variant flex items-center justify-between gap-gutter-sm">
+                  <a href="#clause-8-1" class="inline-flex items-center gap-gutter-xs font-label text-label-md text-light-primary hover:underline">
+                    <span class="material-symbols-outlined text-body-md" aria-hidden="true">find_in_page</span>
+                    <span data-design-text-token="label-md">Jump to Page 5</span>
+                  </a>
+                  <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">Verified in source</span>
+                </footer>
+              </article>
+
+              <!-- Medium Priority Finding -->
+              <!-- COMPONENT: card-action -->
+              <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="rounded-md bg-light-surface-container-lowest border border-light-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
+                <header class="flex items-start justify-between gap-gutter-md">
+                  <div class="flex flex-col gap-gutter-xs">
+                    <h3 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">Compound Late Payment Interest (18% p.a.)</h3>
+                    <p data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant">CLAUSE 4.4 · PAGE 3</p>
+                  </div>
+                  <!-- COMPONENT: badge-status-medium -->
+                  <span data-component-id="badge-status-medium" data-component-type="badge" data-component-variant="warning" role="status" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-warning-container text-on-warning-container font-label text-label-md shrink-0">
+                    <span data-design-text-token="label-md">Medium priority</span>
+                  </span>
+                </header>
+                <div class="flex flex-col gap-gutter-sm">
+                  <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface text-pretty">
+                    Rent paid after the 5th of the month accrues 18% annual interest, compounded monthly, with no grace-day exception.
+                  </p>
+                </div>
+                <footer class="pt-gutter-sm border-t border-light-outline-variant flex items-center justify-between gap-gutter-sm">
+                  <a href="#clause-8-1" class="inline-flex items-center gap-gutter-xs font-label text-label-md text-light-primary hover:underline">
+                    <span class="material-symbols-outlined text-body-md" aria-hidden="true">find_in_page</span>
+                    <span data-design-text-token="label-md">Jump to Page 3</span>
+                  </a>
+                  <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">Verified in source</span>
+                </footer>
+              </article>
+            </div>
+
+            <!-- Panel: Smart Extraction -->
+            <div role="tabpanel" id="panel-extraction" aria-labelledby="tab-extraction" hidden class="p-gutter-lg flex flex-col gap-gutter-md">
+              <div class="rounded-md bg-light-surface-container-lowest border border-light-outline-variant overflow-hidden">
+                <table class="w-full text-left border-collapse">
+                  <thead class="bg-light-surface-container-low border-b border-light-outline-variant">
+                    <tr>
+                      <th data-design-text-token="mono-sm" class="px-gutter-md py-gutter-sm font-mono text-mono-sm text-light-on-surface-variant">FIELD</th>
+                      <th data-design-text-token="mono-sm" class="px-gutter-md py-gutter-sm font-mono text-mono-sm text-light-on-surface-variant">EXTRACTED VALUE</th>
+                      <th data-design-text-token="mono-sm" class="px-gutter-md py-gutter-sm font-mono text-mono-sm text-light-on-surface-variant">SOURCE</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-light-outline-variant">
+                    <tr>
+                      <td data-design-text-token="body-sm" class="px-gutter-md py-gutter-sm font-body text-body-sm text-light-on-surface-variant">Security Deposit</td>
+                      <td data-design-text-token="label-lg" class="px-gutter-md py-gutter-sm font-label text-label-lg text-light-on-surface tabular-nums">INR 4,50,000</td>
+                      <td data-design-text-token="mono-sm" class="px-gutter-md py-gutter-sm font-mono text-mono-sm text-light-primary">Page 5 · Cl. 8.1</td>
+                    </tr>
+                    <tr>
+                      <td data-design-text-token="body-sm" class="px-gutter-md py-gutter-sm font-body text-body-sm text-light-on-surface-variant">Lock-in Period</td>
+                      <td data-design-text-token="label-lg" class="px-gutter-md py-gutter-sm font-label text-label-lg text-light-on-surface tabular-nums">24 Months</td>
+                      <td data-design-text-token="mono-sm" class="px-gutter-md py-gutter-sm font-mono text-mono-sm text-light-primary">Page 5 · Cl. 8.2</td>
+                    </tr>
+                    <tr>
+                      <td data-design-text-token="body-sm" class="px-gutter-md py-gutter-sm font-body text-body-sm text-light-on-surface-variant">Termination Notice</td>
+                      <td data-design-text-token="label-lg" class="px-gutter-md py-gutter-sm font-label text-label-lg text-light-on-surface tabular-nums">90 Days</td>
+                      <td data-design-text-token="mono-sm" class="px-gutter-md py-gutter-sm font-mono text-mono-sm text-light-primary">Page 5 · Cl. 8.3</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Panel: Ask AI -->
+            <div role="tabpanel" id="panel-chat" aria-labelledby="tab-chat" hidden class="p-gutter-lg flex flex-col gap-gutter-md">
+              <div class="rounded-md bg-light-surface-container-low border border-light-outline-variant p-gutter-md flex flex-col gap-gutter-xs">
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant">YOU ASKED</span>
+                <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface">
+                  Can the landlord deduct from my security deposit without showing receipts?
+                </p>
+              </div>
+
+              <div class="rounded-md bg-light-surface-container-lowest border border-light-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
+                <div class="flex items-center justify-between gap-gutter-sm">
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-success">VERIFIED DOCUMENT FACT</span>
+                  <a href="#clause-8-1" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-secondary-container text-light-on-secondary-container font-mono text-mono-sm">
+                    Page 5 · Clause 8.1
+                  </a>
+                </div>
+                <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface text-pretty">
+                  Yes. Clause 8.1 explicitly allows the Lessor to deduct painting, restoration, and wear-and-tear charges at its sole assessment <strong>without furnishing itemized third-party receipts</strong>, unless you dispute the deduction in writing within 7 calendar days.
+                </p>
+              </div>
+
+              <div class="pt-gutter-sm flex items-center gap-gutter-sm">
+                <input type="text" placeholder="Ask a question about this document..." aria-label="Ask a question about this document" class="flex-1 px-gutter-md py-gutter-sm rounded-full border border-light-outline-variant bg-light-surface-container-lowest text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-primary focus:ring-0">
+                <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="inline-flex items-center justify-center px-gutter-lg py-gutter-sm rounded-full bg-light-primary text-light-on-primary font-label text-label-lg hover:bg-light-primary-container">
+                  <span data-design-text-token="label-lg">Ask</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    function switchTab(activeKey) {
+      const keys = ['overview', 'points', 'risks', 'extraction', 'chat'];
+      keys.forEach((key) => {
+        const tab = document.getElementById('tab-' + key);
+        const panel = document.getElementById('panel-' + key);
+        const isActive = key === activeKey;
+        if (tab) {
+          tab.setAttribute('aria-selected', isActive ? 'true' : 'false');
+          tab.setAttribute('tabindex', isActive ? '0' : '-1');
+          tab.classList.toggle('border-light-primary', isActive);
+          tab.classList.toggle('text-light-primary', isActive);
+          tab.classList.toggle('border-transparent', !isActive);
+          tab.classList.toggle('text-light-on-surface-variant', !isActive);
+        }
+        if (panel) {
+          if (isActive) {
+            panel.removeAttribute('hidden');
+          } else {
+            panel.setAttribute('hidden', '');
+          }
+        }
+      });
+    }
+  </script>
+
+
+</body></html>
