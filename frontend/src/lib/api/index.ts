@@ -392,3 +392,104 @@ export async function generateReport(
     token,
   });
 }
+
+export async function triggerDocumentAnalysis(
+  documentId: string,
+  force = false,
+  token?: string
+): Promise<DocumentOverview> {
+  if (!isBackendConfigured()) {
+    const existing = await demoAdapter.getAnalysisReport(documentId);
+    if (!existing) {
+      throw new Error("Demo analysis unavailable for this item.");
+    }
+    return existing;
+  }
+  return apiRequest<DocumentOverview>(
+    `/documents/${encodeURIComponent(documentId)}/analyze?force=${force}`,
+    { method: "POST", token }
+  );
+}
+
+export interface DocumentComparisonResult {
+  id: string;
+  base_document_id: string;
+  target_document_id: string;
+  base_category: string;
+  target_category: string;
+  type_mismatch_warning?: string | null;
+  summary: string;
+  matching_clauses: Array<{ topic: string; base_page?: number; target_page?: number; detail: string }>;
+  differences: Array<{
+    topic: string;
+    base_summary: string;
+    target_summary: string;
+    base_page?: number;
+    target_page?: number;
+    impact?: string;
+  }>;
+  missing_in_target: Array<{ topic: string; base_page?: number; detail: string }>;
+  missing_in_base: Array<{ topic: string; target_page?: number; detail: string }>;
+  created_at: string;
+}
+
+export async function compareDocuments(
+  baseDocumentId: string,
+  targetDocumentId: string,
+  token?: string
+): Promise<DocumentComparisonResult> {
+  if (!isBackendConfigured()) {
+    const docs = await demoAdapter.getDocuments();
+    const base = docs.find((d) => d.id === baseDocumentId);
+    const target = docs.find((d) => d.id === targetDocumentId);
+    if (!base || !target) throw new Error("Selected documents not found.");
+    const mismatch =
+      base.category !== target.category
+        ? `Document types differ (${base.category} vs ${target.category}); clauses may not be directly equivalent.`
+        : null;
+    return {
+      id: `comp-demo-${Date.now()}`,
+      base_document_id: base.id,
+      target_document_id: target.id,
+      base_category: base.category,
+      target_category: target.category,
+      type_mismatch_warning: mismatch,
+      summary: `Demo comparison between ${base.title} (${base.pageCount} pages) and ${target.title} (${target.pageCount} pages). Connect the FastAPI backend with Gemini for live clause-by-clause AI comparison.`,
+      matching_clauses: [
+        {
+          topic: "Written Notice Requirement",
+          base_page: 1,
+          target_page: 1,
+          detail: "Both documents specify formal written notice procedures.",
+        },
+      ],
+      differences: [
+        {
+          topic: "Primary Obligations & Financial Terms",
+          base_summary: `${base.category} obligations (${base.title})`,
+          target_summary: `${target.category} obligations (${target.title})`,
+          base_page: 1,
+          target_page: 1,
+          impact: "high",
+        },
+      ],
+      missing_in_target: [
+        {
+          topic: "Document-Specific Schedule",
+          base_page: 5,
+          detail: `Specific clause from ${base.title} does not appear in ${target.title}.`,
+        },
+      ],
+      missing_in_base: [],
+      created_at: new Date().toISOString(),
+    };
+  }
+  return apiRequest<DocumentComparisonResult>("/documents/compare", {
+    method: "POST",
+    body: JSON.stringify({
+      base_document_id: baseDocumentId,
+      target_document_id: targetDocumentId,
+    }),
+    token,
+  });
+}

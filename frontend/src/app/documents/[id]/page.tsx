@@ -33,6 +33,7 @@ import {
   getFindings,
   getProcessingStatus,
   sendChatMessage,
+  triggerDocumentAnalysis,
 } from "@/lib/api";
 import { downloadReportAsPrintableHtml } from "@/lib/report-export";
 import { formatDateShort, isProcessingStatus } from "@/lib/utils";
@@ -77,6 +78,8 @@ export default function DocumentWorkspacePage() {
   const [explainTargetClause, setExplainTargetClause] = useState<DocumentClause | null>(null);
   const [prefilledChatPrompt, setPrefilledChatPrompt] = useState<string>("");
   const [exportingReport, setExportingReport] = useState(false);
+  const [analyzing, setAnalyzing] = useState(false);
+  const [analysisError, setAnalysisError] = useState("");
 
   const loadWorkspaceData = useCallback(async () => {
     if (!documentId) return;
@@ -298,6 +301,27 @@ export default function DocumentWorkspacePage() {
             <Button
               variant="outline"
               size="sm"
+              disabled={analyzing}
+              onClick={async () => {
+                setAnalyzing(true);
+                setAnalysisError("");
+                try {
+                  const updatedOv = await triggerDocumentAnalysis(doc.id, true, session?.accessToken);
+                  setOverview(updatedOv);
+                  const updatedFindings = await getFindings(doc.id, session?.accessToken);
+                  setFindings(updatedFindings);
+                } catch (err) {
+                  setAnalysisError(err instanceof Error ? err.message : "Analysis failed.");
+                } finally {
+                  setAnalyzing(false);
+                }
+              }}
+            >
+              <span>{analyzing ? "Analysing..." : "Run AI Analysis"}</span>
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
               disabled={exportingReport || !overview}
               onClick={handleExportReport}
             >
@@ -340,6 +364,12 @@ export default function DocumentWorkspacePage() {
         />
       ) : (
         <div className="flex-1 flex flex-col min-h-0">
+          {analysisError && (
+            <div className="px-gutter-lg py-gutter-xs bg-light-error-container border-b border-light-outline-variant text-light-on-error-container font-body text-body-sm">
+              {analysisError}
+            </div>
+          )}
+
           {/* Partial Coverage Warning Bar when applicable */}
           {doc.status === "completed_with_warnings" && doc.warningSummary && (
             <div className="px-gutter-lg py-gutter-xs bg-warning-container border-b border-light-outline-variant flex items-center justify-between gap-gutter-sm flex-wrap">

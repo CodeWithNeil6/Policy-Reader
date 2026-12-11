@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   ChevronDown,
+  FileDiff,
   FileUp,
   Folder,
   HelpCircle,
@@ -43,6 +44,7 @@ const NAV_ITEMS = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/documents", label: "My Documents", icon: Folder },
   { href: "/upload", label: "Upload Document", icon: FileUp },
+  { href: "/compare", label: "Compare", icon: FileDiff },
   { href: "/profile", label: "Profile", icon: User },
   { href: "/settings", label: "Settings", icon: Settings },
 ];

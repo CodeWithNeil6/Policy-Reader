@@ -119,6 +119,28 @@ All `/api/v1/documents/*` routes require `Authorization: Bearer <supabase_access
 - `GET /api/v1/documents/{document_id}/processing-status` — Returns the latest job status, progress percentage, stage checklist, retry count, and errors.
 - `GET /api/v1/documents/{document_id}/content` — Returns ordered page-level extracted text and unreadability flags.
 
+## Stage 6: AI Document Intelligence, Gemini Analysis, Chat & Comparison
+
+### AI Architecture & Cost Optimization
+- **Document Intelligence (`app/services/intelligence_service.py`):** Content-based classification across legal/financial categories (`rental_agreement`, `employment_contract`, `loan_agreement`, `insurance_policy`, `privacy_policy`, `terms_and_conditions`, `nda`, `service_agreement`, `business_contract`, `legal_notice`, `other`), section/heading detection, and structure-aware chunking that preserves clause boundaries and page provenance.
+- **Local Embeddings & pgvector (`app/services/embedding_service.py`):** Generates deterministic 768-dimensional local embeddings (`EMBEDDING_MODEL=local-tfidf-hash-768`, zero external API cost) stored in `document_chunks.embedding` (`pgvector 0.8.2` + HNSW index) and combines cosine similarity (`<=>`) with PostgreSQL full-text search (`tsvector`), strictly scoped by `document_id`, `version_id`, and RLS.
+- **Dynamic Prompt Engine (`app/services/prompt_engine.py`):** Generates category-tailored analysis instructions and exposes a user-readable `readable_approach` summary without leaking internal system prompts. Document text is wrapped in `<DOCUMENT_CONTENT>` framing as untrusted input.
+- **Gemini Integration (`app/services/gemini_service.py`):** Uses `google-genai` (`GEMINI_API_KEY`, configurable `GEMINI_MODEL=gemini-2.5-flash`, `GEMINI_TIMEOUT_SECONDS=45`). Keep `GEMINI_API_KEY` strictly in `backend/.env`—never expose it in frontend `NEXT_PUBLIC_*` variables or commit it to Git.
+- **Source Grounding & Isolation:** AI findings and chat citations validate page numbers against `document_pages` and link to `source_references`. Conversations (`document_conversations`, `chat_messages`) are strictly isolated per authenticated user and document.
+
+### Stage 6 Endpoints
+- `POST /api/v1/documents/{document_id}/classify` — Runs content-based classification and updates category metadata (`category` override supported via `PATCH /api/v1/documents/{document_id}`).
+- `GET /api/v1/documents/{document_id}/structure` — Returns detected `document_sections` and structure-aware `document_chunks` counts/previews.
+- `POST /api/v1/documents/{document_id}/analyze` — Prepares sections/chunks/embeddings, builds a dynamic category-specific prompt, calls Gemini, and persists `analysis_reports`, `analysis_findings`, `risk_records`, `extracted_fields`, and `source_references`.
+- `GET /api/v1/documents/{document_id}/analysis` — Retrieves the latest analysis report, findings, risk priorities, extracted fields, and source references.
+- `GET /api/v1/documents/{document_id}/conversations` & `POST /api/v1/documents/{document_id}/conversations` — Lists or creates document-scoped AI chat conversations.
+- `GET /api/v1/documents/{document_id}/conversations/{conversation_id}/messages` & `POST /api/v1/documents/{document_id}/conversations/{conversation_id}/messages` — Retrieves conversation history or sends a grounded question using hybrid semantic retrieval + Gemini.
+- `POST /api/v1/documents/compare` & `GET /api/v1/documents/comparisons/{comparison_id}` — Compares two user-owned documents using semantic alignment and Gemini, including cross-type mismatch warnings when document categories differ.
+
+### Known Stage 6 Limitations
+- Tesseract OCR executable is not pre-installed on Windows unless installed separately (`winget install UB-Mannheim.TesseractOCR`); live OCR on scanned PDFs/images requires it.
+- Live Gemini API calls require a valid `GEMINI_API_KEY` in `backend/.env`; automated pytest suites mock Gemini responses to avoid consuming API quota.
+
 ## Running Tests
 
 ```powershell

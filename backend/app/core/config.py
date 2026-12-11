@@ -33,6 +33,13 @@ class Settings(BaseSettings):
     ocr_low_confidence_threshold: float = 60.0
     ocr_timeout_seconds: int = 30
 
+    # Gemini AI & Local Embeddings
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-2.5-flash"
+    gemini_timeout_seconds: int = 45
+    embedding_model: str = "local-hash-ngram-768"
+    embedding_dimension: int = 768
+
     @property
     def cors_origin_list(self) -> List[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
