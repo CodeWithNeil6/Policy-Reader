@@ -3,7 +3,7 @@ import json
 import logging
 import re
 import time
-from typing import Any, Dict
+from typing import Any, Dict, List
 
 from fastapi import HTTPException, status
 
@@ -15,6 +15,7 @@ logger = logging.getLogger("policy_reader.gemini")
 # Keep total Gemini execution budget safely below that threshold.
 _RENDER_SAFE_BUDGET_SECONDS = 85.0
 _MIN_RETRY_REMAINING_SECONDS = 15.0
+_TRANSIENT_BACKOFF_SECONDS = 1.5
 
 
 def _strip_json_fences(raw: str) -> str:
@@ -26,7 +27,7 @@ def _strip_json_fences(raw: str) -> str:
 
 
 def _supports_low_thinking_level(model_name: str) -> bool:
-    """Gemini 3.x Flash models (e.g. gemini-3.8-flash) support thinking_level='low'."""
+    """Gemini 3.x non-lite Flash models support thinking_level='low'."""
     lower = model_name.strip().lower()
     return "gemini-3" in lower and "flash" in lower and "lite" not in lower
 
@@ -60,10 +61,23 @@ def _is_rate_limit_error(exc: Exception) -> bool:
     return code == 429 or "429" in msg or "quota" in msg or "rate" in msg or "resource_exhausted" in msg
 
 
+def _extract_status_code(exc: Exception) -> int | None:
+    code = getattr(exc, "code", None) or getattr(exc, "status_code", None)
+    return int(code) if isinstance(code, int) else None
+
+
+def _build_model_sequence(primary_model: str, fallback_model: str) -> List[str]:
+    primary = primary_model.strip()
+    fallback = fallback_model.strip()
+    if fallback and fallback != primary:
+        return [primary, fallback]
+    return [primary, primary]
+
+
 def generate_structured_json(system_instruction: str, user_prompt: str) -> Dict[str, Any]:
     """
-    Call Google Gemini with configured model, bounded timeout, low thinking latency
-    (where supported), and structured JSON output.
+    Call Google Gemini with configured primary model, automatic fallback model on
+    transient 500/503 server errors, bounded Render-safe timeout, and structured JSON output.
     Never logs GEMINI_API_KEY or document contents.
     """
     settings = get_settings()
@@ -76,22 +90,35 @@ def generate_structured_json(system_instruction: str, user_prompt: str) -> Dict[
     from google import genai
     from google.genai import types
 
-    configured_timeout = max(5, min(int(settings.gemini_timeout_seconds), int(_RENDER_SAFE_BUDGET_SECONDS)))
+    configured_timeout = max(
+        5, min(int(settings.gemini_timeout_seconds), int(_RENDER_SAFE_BUDGET_SECONDS))
+    )
     total_budget = min(float(configured_timeout) + 10.0, _RENDER_SAFE_BUDGET_SECONDS)
     started_at = time.monotonic()
 
-    gen_config = _build_generation_config(types, settings.gemini_model, system_instruction)
+    model_sequence = _build_model_sequence(
+        settings.gemini_model, settings.gemini_fallback_model
+    )
 
     last_exc: Exception | None = None
-    for attempt in range(2):  # At most 1 retry for fast transient errors only; never retry timeouts
+    last_code: int | None = None
+
+    for attempt, target_model in enumerate(model_sequence):
+        if attempt > 0:
+            elapsed = time.monotonic() - started_at
+            remaining = total_budget - elapsed
+            if remaining < (_MIN_RETRY_REMAINING_SECONDS + _TRANSIENT_BACKOFF_SECONDS):
+                logger.warning(
+                    "Skipping Gemini fallback due to remaining budget (model=%s, elapsed=%.2fs)",
+                    target_model,
+                    elapsed,
+                )
+                break
+            time.sleep(_TRANSIENT_BACKOFF_SECONDS)
+
         elapsed = time.monotonic() - started_at
         remaining = total_budget - elapsed
-        if attempt > 0 and remaining < _MIN_RETRY_REMAINING_SECONDS:
-            logger.warning(
-                "Skipping Gemini retry due to remaining budget (model=%s, elapsed=%.2fs)",
-                settings.gemini_model,
-                elapsed,
-            )
+        if remaining < 5.0:
             break
 
         per_attempt_timeout_s = max(5, int(min(configured_timeout, remaining)))
@@ -99,10 +126,11 @@ def generate_structured_json(system_instruction: str, user_prompt: str) -> Dict[
             api_key=settings.gemini_api_key,
             http_options=types.HttpOptions(timeout=per_attempt_timeout_s * 1000),
         )
+        gen_config = _build_generation_config(types, target_model, system_instruction)
 
         try:
             response = client.models.generate_content(
-                model=settings.gemini_model,
+                model=target_model,
                 contents=user_prompt,
                 config=gen_config,
             )
@@ -110,13 +138,19 @@ def generate_structured_json(system_instruction: str, user_prompt: str) -> Dict[
             parsed = json.loads(_strip_json_fences(raw_text))
             if not isinstance(parsed, dict):
                 raise ValueError("Gemini output was not a JSON object.")
+            if attempt > 0:
+                logger.info(
+                    "Gemini fallback succeeded (fallback_model=%s, elapsed=%.2fs)",
+                    target_model,
+                    time.monotonic() - started_at,
+                )
             return parsed
         except HTTPException:
             raise
         except json.JSONDecodeError:
             logger.warning(
                 "Gemini returned invalid JSON (model=%s, attempt=%d, elapsed=%.2fs)",
-                settings.gemini_model,
+                target_model,
                 attempt + 1,
                 time.monotonic() - started_at,
             )
@@ -126,11 +160,12 @@ def generate_structured_json(system_instruction: str, user_prompt: str) -> Dict[
             )
         except Exception as exc:
             last_exc = exc
-            err_code = getattr(exc, "code", None) or getattr(exc, "status_code", None)
+            err_code = _extract_status_code(exc)
+            last_code = err_code
             elapsed_now = time.monotonic() - started_at
             logger.warning(
                 "Gemini request error (model=%s, attempt=%d, elapsed=%.2fs, type=%s, code=%s)",
-                settings.gemini_model,
+                target_model,
                 attempt + 1,
                 elapsed_now,
                 type(exc).__name__,
@@ -144,18 +179,25 @@ def generate_structured_json(system_instruction: str, user_prompt: str) -> Dict[
                 )
 
             if _is_timeout_error(exc):
-                # Never retry a timed-out request so total latency stays within Render's limit.
+                # Never retry or fall back after a timeout so total latency stays within Render's limit.
                 raise HTTPException(
                     status_code=status.HTTP_504_GATEWAY_TIMEOUT,
                     detail="AI analysis request timed out. Please retry.",
                 )
 
-            # Do not retry deterministic 4xx client errors (400, 401, 403, 404).
-            if isinstance(err_code, int) and 400 <= err_code < 500:
+            # Do not retry or fall back on deterministic 4xx client/auth/model-not-found errors.
+            if err_code is not None and 400 <= err_code < 500:
                 break
 
+            # Retry/fallback only on transient 5xx (e.g. 500/503) or network errors.
             if attempt == 0:
                 continue
+
+    if last_code == 503:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="AI service is temporarily overloaded. Please retry in a moment.",
+        )
 
     raise HTTPException(
         status_code=status.HTTP_502_BAD_GATEWAY,
