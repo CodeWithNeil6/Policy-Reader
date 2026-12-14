@@ -40,7 +40,7 @@ services:
       - key: GEMINI_MODEL
         value: gemini-2.5-flash
       - key: GEMINI_TIMEOUT_SECONDS
-        value: "45"
+        value: "75"
       - key: EMBEDDING_MODEL
         value: local-hash-ngram-768
       - key: EMBEDDING_DIMENSION

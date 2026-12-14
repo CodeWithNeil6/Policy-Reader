@@ -36,7 +36,7 @@ class Settings(BaseSettings):
     # Gemini AI & Local Embeddings
     gemini_api_key: str = ""
     gemini_model: str = "gemini-2.5-flash"
-    gemini_timeout_seconds: int = 45
+    gemini_timeout_seconds: int = 75
     embedding_model: str = "local-hash-ngram-768"
     embedding_dimension: int = 768
 

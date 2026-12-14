@@ -1,4 +1,5 @@
 import json
+import asyncio
 from typing import List
 from uuid import UUID, uuid4
 
@@ -214,7 +215,7 @@ Return JSON:
 </DOCUMENT_CHUNKS>
 """.strip()
 
-        ai_out = generate_structured_json(system_inst, prompt)
+        ai_out = await asyncio.to_thread(generate_structured_json, system_inst, prompt)
         ai_answer = str(ai_out.get("answer") or "Unable to answer from available document text.")
         ver_label = str(ai_out.get("verification_label") or "AI interpretation")
         if ver_label not in ("Verified document fact", "AI interpretation", "Insufficient evidence"):

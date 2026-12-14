@@ -1,3 +1,4 @@
+import asyncio
 import json
 from uuid import UUID, uuid4
 
@@ -69,7 +70,7 @@ Return JSON:
 }}
 """.strip()
 
-    ai_out = generate_structured_json(system_inst, prompt)
+    ai_out = await asyncio.to_thread(generate_structured_json, system_inst, prompt)
 
     comp_id = uuid4()
     diff_payload = {

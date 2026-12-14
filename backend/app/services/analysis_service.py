@@ -1,3 +1,4 @@
+import asyncio
 import json
 from datetime import datetime, timezone
 from typing import List, Optional
@@ -277,7 +278,9 @@ async def analyze_document(
     ]
 
     prompt = build_analysis_prompt(cls, context_payload, preferred_language=preferred_lang)
-    ai_json = generate_structured_json(prompt.system_instruction, prompt.user_prompt)
+    ai_json = await asyncio.to_thread(
+        generate_structured_json, prompt.system_instruction, prompt.user_prompt
+    )
 
     valid_page_numbers = {int(p["page_number"]) for p in pages}
     page_id_by_num = {int(p["page_number"]): str(p["page_id"]) for p in pages}
