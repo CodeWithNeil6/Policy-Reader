@@ -29,7 +29,7 @@ import type { DocumentRecord } from "@/types/policy-reader";
 
 export default function DashboardPage() {
   const router = useRouter();
-  const { session, user } = useAuth();
+  const { session, user, isLoading: authLoading, isDemoMode } = useAuth();
   const [documents, setDocuments] = useState<DocumentRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -41,6 +41,12 @@ export default function DashboardPage() {
   const [deleteTarget, setDeleteTarget] = useState<DocumentRecord | null>(null);
 
   const loadDocs = useCallback(async () => {
+    if (authLoading) return;
+    if (!isDemoMode && !session?.accessToken) {
+      setLoading(false);
+      router.push("/login");
+      return;
+    }
     setLoading(true);
     setError("");
     try {
@@ -51,7 +57,7 @@ export default function DashboardPage() {
     } finally {
       setLoading(false);
     }
-  }, [session?.accessToken]);
+  }, [authLoading, isDemoMode, session?.accessToken, router]);
 
   useEffect(() => {
     loadDocs();

@@ -258,7 +258,7 @@ export interface UploadQueueItem {
   sizeText: string;
   mimeType: string;
   progress: number;
-  status: "validating" | "ready" | "rejected" | "uploading" | "uploaded" | "cancelled";
+  status: "validating" | "ready" | "rejected" | "uploading" | "uploaded" | "failed" | "cancelled";
   validation: ValidationResult;
 }
 

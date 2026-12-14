@@ -21,8 +21,8 @@ import { AppShell } from "@/components/layout/app-shell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/auth-context";
-import { checkBackendHealth, getDocuments, uploadDocument } from "@/lib/api";
-import { API_CONFIG } from "@/lib/api/config";
+import { checkBackendHealth, getDocuments, startDocumentProcessing, uploadDocument } from "@/lib/api";
+import { API_CONFIG, isBackendConfigured } from "@/lib/api/config";
 import { formatBytes } from "@/lib/utils";
 import type { DocumentCategory, UploadQueueItem } from "@/types/policy-reader";
 
@@ -194,29 +194,43 @@ function UploadPageContent() {
           prev.map((q) => (q.localId === item.localId ? { ...q, status: "uploading", progress: 10 } : q))
         );
 
-        const created = await uploadDocument({
-          file: item.file,
-          pastedText: item.pastedText,
-          title: item.filename,
-          category: selectedCategory,
-          token: session?.accessToken,
-          onProgress: (pct) => {
-            setQueue((prev) =>
-              prev.map((q) => (q.localId === item.localId ? { ...q, progress: pct } : q))
-            );
-          },
-        });
+        try {
+          const created = await uploadDocument({
+            file: item.file,
+            pastedText: item.pastedText,
+            title: item.filename,
+            category: selectedCategory,
+            allowDuplicate: Boolean(item.validation.isDuplicate),
+            token: session?.accessToken,
+            onProgress: (pct) => {
+              setQueue((prev) =>
+                prev.map((q) => (q.localId === item.localId ? { ...q, progress: pct } : q))
+              );
+            },
+          });
 
-        if (cancelledIdsRef.current.has(item.localId)) continue;
+          if (cancelledIdsRef.current.has(item.localId)) continue;
 
-        lastCreatedDocId = created.id;
-        setQueue((prev) =>
-          prev.map((q) =>
-            q.localId === item.localId
-              ? { ...q, status: "uploaded", progress: 100, documentId: created.id }
-              : q
-          )
-        );
+          if (isBackendConfigured()) {
+            await startDocumentProcessing(created.id, false, session?.accessToken).catch(() => null);
+          }
+
+          lastCreatedDocId = created.id;
+          setQueue((prev) =>
+            prev.map((q) =>
+              q.localId === item.localId
+                ? { ...q, status: "uploaded", progress: 100, documentId: created.id }
+                : q
+            )
+          );
+        } catch (itemErr) {
+          setQueue((prev) =>
+            prev.map((q) =>
+              q.localId === item.localId ? { ...q, status: "failed", progress: 0 } : q
+            )
+          );
+          throw itemErr;
+        }
       }
 
       if (lastCreatedDocId) {

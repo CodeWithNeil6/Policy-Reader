@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useParams, useSearchParams } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import {
   Activity,
   AlertTriangle,
@@ -52,9 +52,10 @@ type MobileViewTab = "document" | "analysis" | "chat";
 
 export default function DocumentWorkspacePage() {
   const params = useParams<{ id: string }>();
+  const router = useRouter();
   const searchParams = useSearchParams();
   const documentId = params?.id ?? "";
-  const { session, isDemoMode } = useAuth();
+  const { session, isLoading: authLoading, isDemoMode } = useAuth();
 
   const [doc, setDoc] = useState<DocumentRecord | null>(null);
   const [processingStatus, setProcessingStatus] = useState<ProcessingStatus | null>(null);
@@ -82,7 +83,12 @@ export default function DocumentWorkspacePage() {
   const [analysisError, setAnalysisError] = useState("");
 
   const loadWorkspaceData = useCallback(async () => {
-    if (!documentId) return;
+    if (!documentId || authLoading) return;
+    if (!isDemoMode && !session?.accessToken) {
+      setLoading(false);
+      router.push("/login");
+      return;
+    }
     setLoading(true);
     setLoadError("");
     try {
@@ -130,7 +136,7 @@ export default function DocumentWorkspacePage() {
     } finally {
       setLoading(false);
     }
-  }, [documentId, session?.accessToken, searchParams]);
+  }, [documentId, authLoading, isDemoMode, session?.accessToken, searchParams, router]);
 
   useEffect(() => {
     loadWorkspaceData();
@@ -306,10 +312,14 @@ export default function DocumentWorkspacePage() {
                 setAnalyzing(true);
                 setAnalysisError("");
                 try {
-                  const updatedOv = await triggerDocumentAnalysis(doc.id, true, session?.accessToken);
+                  const [updatedOv, updatedFindings, updatedExtracted] = await Promise.all([
+                    triggerDocumentAnalysis(doc.id, true, session?.accessToken),
+                    getFindings(doc.id, session?.accessToken),
+                    getExtractedFields(doc.id, session?.accessToken),
+                  ]);
                   setOverview(updatedOv);
-                  const updatedFindings = await getFindings(doc.id, session?.accessToken);
                   setFindings(updatedFindings);
+                  setExtractedFields(updatedExtracted);
                 } catch (err) {
                   setAnalysisError(err instanceof Error ? err.message : "Analysis failed.");
                 } finally {

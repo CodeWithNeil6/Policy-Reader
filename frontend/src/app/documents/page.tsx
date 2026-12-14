@@ -27,9 +27,10 @@ import type { DocumentRecord } from "@/types/policy-reader";
 
 export default function DocumentHistoryPage() {
   const router = useRouter();
-  const { session } = useAuth();
+  const { session, isLoading: authLoading, isDemoMode } = useAuth();
   const [documents, setDocuments] = useState<DocumentRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -39,14 +40,23 @@ export default function DocumentHistoryPage() {
   const [deleteTarget, setDeleteTarget] = useState<DocumentRecord | null>(null);
 
   const loadDocs = useCallback(async () => {
+    if (authLoading) return;
+    if (!isDemoMode && !session?.accessToken) {
+      setLoading(false);
+      router.push("/login");
+      return;
+    }
     setLoading(true);
+    setError("");
     try {
       const list = await getDocuments(session?.accessToken);
       setDocuments(list);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load documents.");
     } finally {
       setLoading(false);
     }
-  }, [session?.accessToken]);
+  }, [authLoading, isDemoMode, session?.accessToken, router]);
 
   useEffect(() => {
     loadDocs();
@@ -103,6 +113,15 @@ export default function DocumentHistoryPage() {
       }
     >
       <main className="flex-1 p-gutter-md md:p-gutter-lg flex flex-col gap-gutter-lg max-w-6xl w-full">
+        {error && (
+          <div
+            role="alert"
+            className="rounded-md bg-light-error-container border border-light-outline-variant px-gutter-md py-gutter-sm font-body text-body-sm text-light-on-error-container"
+          >
+            {error}
+          </div>
+        )}
+
         {/* Search and Filters */}
         <section
           aria-label="Search and filter documents"

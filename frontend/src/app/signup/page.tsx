@@ -17,11 +17,13 @@ export default function SignupPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [error, setError] = useState("");
+  const [confirmationMessage, setConfirmationMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+    setConfirmationMessage("");
 
     if (fullName.trim().length < 2) {
       setError("Please enter your full name.");
@@ -46,7 +48,13 @@ export default function SignupPage() {
 
     setIsSubmitting(true);
     try {
-      await register(fullName.trim(), email.trim(), password);
+      const result = await register(fullName.trim(), email.trim(), password);
+      if (result.requiresEmailConfirmation) {
+        setConfirmationMessage(
+          `Account created for ${email.trim()}. Please check your inbox and click the verification link before signing in.`
+        );
+        return;
+      }
       router.push("/dashboard");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not create account.");
@@ -89,6 +97,15 @@ export default function SignupPage() {
               className="rounded-md bg-light-error-container border border-light-outline-variant px-gutter-md py-gutter-sm font-body text-body-sm text-light-on-error-container"
             >
               {error}
+            </div>
+          )}
+
+          {confirmationMessage && (
+            <div
+              role="status"
+              className="rounded-md bg-light-secondary-container border border-light-primary-container px-gutter-md py-gutter-sm font-body text-body-sm text-light-on-secondary-container"
+            >
+              {confirmationMessage}
             </div>
           )}
 

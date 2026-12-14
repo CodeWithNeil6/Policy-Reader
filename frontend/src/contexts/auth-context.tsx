@@ -10,6 +10,7 @@ import {
 } from "@/lib/api";
 import { isBackendConfigured } from "@/lib/api/config";
 import { DEMO_USER } from "@/lib/demo-data";
+import { getSupabaseClient } from "@/lib/supabase";
 import type { AuthSession, UserProfile } from "@/types/policy-reader";
 
 interface AuthContextValue {
@@ -18,7 +19,11 @@ interface AuthContextValue {
   isLoading: boolean;
   isDemoMode: boolean;
   login: (email: string, password: string) => Promise<void>;
-  register: (fullName: string, email: string, password: string) => Promise<void>;
+  register: (
+    fullName: string,
+    email: string,
+    password: string
+  ) => Promise<{ requiresEmailConfirmation: boolean }>;
   logout: () => Promise<void>;
   enterDemoSession: () => Promise<void>;
   updateProfile: (updates: Partial<UserProfile>) => Promise<UserProfile>;
@@ -60,8 +65,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     }
     init();
+
+    const supabase = !isDemoMode ? getSupabaseClient() : null;
+    const subscription = supabase
+      ? supabase.auth.onAuthStateChange((event, nextSession) => {
+          if (!active) return;
+          if (event === "SIGNED_OUT" || !nextSession) {
+            setSession(null);
+          } else if (event === "TOKEN_REFRESHED" || event === "SIGNED_IN") {
+            setSession((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    accessToken: nextSession.access_token,
+                    expiresAt: new Date((nextSession.expires_at ?? 0) * 1000).toISOString(),
+                  }
+                : prev
+            );
+          }
+        }).data.subscription
+      : null;
+
     return () => {
       active = false;
+      subscription?.unsubscribe();
     };
   }, [isDemoMode]);
 
@@ -83,9 +110,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (typeof window !== "undefined") {
       window.sessionStorage.removeItem("pr_demo_logged_out");
     }
-    const next = await registerUser({ fullName, email, password });
-    setSession(next);
-    applyTheme(next.user.themePreference);
+    const result = await registerUser({ fullName, email, password });
+    if (result.session) {
+      setSession(result.session);
+      applyTheme(result.session.user.themePreference);
+    }
+    return { requiresEmailConfirmation: result.requiresEmailConfirmation };
   }, []);
 
   const logout = useCallback(async () => {
